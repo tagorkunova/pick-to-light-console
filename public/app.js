@@ -7,7 +7,6 @@ const pageTitles = {
 };
 const controls = {
   newOrder: $('#new-order'),
-  example: $('#example'),
   eventFilter: $('#event-filter'),
   orderDialog: $('#order-dialog'),
   cellDialog: $('#cell-dialog'),
@@ -62,10 +61,9 @@ function setConnection(available) {
   $('#connection').classList.toggle('hidden', !available || !usesGateway);
   $('#connection-error').textContent = available ? '' : 'Сервер недоступен. Подключение будет проверено повторно.';
   $('#connection-error').classList.toggle('hidden', available);
-  for (const control of [controls.newOrder, controls.example, controls.eventFilter]) {
+  for (const control of [controls.newOrder, controls.eventFilter]) {
     control.disabled = !available;
   }
-  controls.example.hidden = usesGateway;
 }
 
 async function api(url, data) {
@@ -243,15 +241,15 @@ function renderCellDialog() {
   </dl>${orderLink || action ? `<div class="dialog-footer cell-footer">${orderLink}${action}</div>` : ''}`;
 }
 
-function newRow(item = {}) {
+function newRow() {
   const row = document.createElement('div');
   row.className = 'form-row';
-  const options = flatCells().map(cell => `<option value="${cell.sku}" ${item.sku === cell.sku ? 'selected' : ''}>${cell.sku} — ${escapeHtml(cell.title)} (${state.stock[cell.id]} шт.)</option>`);
+  const options = flatCells().map(cell => `<option value="${cell.sku}">${cell.sku} — ${escapeHtml(cell.title)} (${state.stock[cell.id]} шт.)</option>`);
   row.innerHTML = `
     <select aria-label="Артикул товара" name="sku" required>
       <option value="">Выберите товар</option>${options.join('')}
     </select>
-    <input type="number" aria-label="Количество" name="quantity" min="1" max="999" value="${item.quantity ?? 1}" required>
+    <input type="number" aria-label="Количество" name="quantity" min="1" max="999" value="1" required>
     <button type="button" class="close-button remove-item" data-remove aria-label="Удалить позицию">×</button>`;
   controls.orderRows.append(row);
   updateRowButtons();
@@ -263,23 +261,14 @@ function updateRowButtons() {
   $('#add-item').disabled = count >= flatCells().length;
 }
 
-function openOrder(example) {
+function openOrder() {
   if (!state) return;
   controls.orderForm.reset();
   controls.orderRows.replaceChildren();
   controls.orderError.classList.add('hidden');
-  $('#reference').value = example ? 'Пример комплектации' : '';
   requestId = undefined;
   lastPayload = '';
-  const firstFree = new Set(activeTasks().keys());
-  const catalog = flatCells();
-  const samples = state.demoItems.filter(item => {
-    const cell = catalog.find(candidate => candidate.sku === item.sku);
-    return !firstFree.has(cell.id) && state.stock[cell.id] >= item.quantity;
-  });
-  const fallback = catalog.find(cell => !firstFree.has(cell.id) && state.stock[cell.id] > 0);
-  if (example && samples.length) samples.forEach(newRow);
-  else newRow(example && fallback ? { sku: fallback.sku, quantity: 1 } : {});
+  newRow();
   controls.orderDialog.showModal();
   controls.orderRows.querySelector('select').focus();
 }
@@ -328,10 +317,9 @@ async function handleTask(button) {
   }
 }
 
-controls.newOrder.addEventListener('click', () => openOrder(false));
-controls.example.addEventListener('click', () => openOrder(true));
+controls.newOrder.addEventListener('click', openOrder);
 controls.orderForm.addEventListener('submit', submitOrder);
-$('#add-item').addEventListener('click', () => newRow());
+$('#add-item').addEventListener('click', newRow);
 controls.eventFilter.addEventListener('change', renderJournal);
 
 document.addEventListener('click', event => {

@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { demoItems, zone } from './catalog.js';
-
-const cells = zone.racks.flatMap(({ cells }) => cells);
-const bySku = new Map(cells.map(cell => [cell.sku, cell]));
+import { demoItems, demoZone, zone as gatewayZone } from './catalog.js';
+import { demoOrders } from './demo-orders.js';
 
 export class InputError extends Error {
   constructor(status, message) {
@@ -13,7 +11,7 @@ export class InputError extends Error {
   }
 }
 
-function log(state, type, text, orderId, task = null) {
+function log(state, type, text, orderId, task = null, at = new Date().toISOString()) {
   state.events.unshift({
     id: randomUUID(),
     type,
@@ -21,14 +19,13 @@ function log(state, type, text, orderId, task = null) {
     orderId,
     taskId: task?.id ?? null,
     cellId: task?.cellId ?? null,
-    at: new Date().toISOString()
+    at
   });
-  state.events = state.events.slice(0, 250);
 }
 
-function normalize(body) {
-  if (!body || !Array.isArray(body.items) || body.items.length < 1 || body.items.length > cells.length) {
-    throw new InputError(400, 'Укажите от 1 до 18 строк заказа.');
+function normalize(body, bySku) {
+  if (!body || !Array.isArray(body.items) || body.items.length < 1 || body.items.length > bySku.size) {
+    throw new InputError(400, `Укажите от 1 до ${bySku.size} строк заказа.`);
   }
   const { requestId = randomUUID(), reference = '' } = body;
   if (typeof requestId !== 'string' || !/^[\w.-]{1,64}$/.test(requestId)) {
@@ -50,7 +47,7 @@ function normalize(body) {
   return { requestId, reference: reference.trim(), items };
 }
 
-function loadState(file) {
+function loadState(file, cells) {
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
   } catch (error) {
@@ -64,13 +61,39 @@ function loadState(file) {
   }
 }
 
+function recordDelivery(state, task, error, at) {
+  if (task.status !== 'sending') return;
+  task.status = error ? 'failed' : 'active';
+  task.error = error;
+  if (error) {
+    log(state, 'error', `${task.cellId}: ${error}`, task.orderId, task, at);
+  } else {
+    log(state, 'command', `${task.cellId} · отобрать ${task.quantity} шт.`, task.orderId, task, at);
+  }
+}
+
+function recordConfirmation(state, order, task, source, at = new Date().toISOString()) {
+  state.stock[task.cellId] -= task.quantity;
+  task.status = 'confirmed';
+  task.confirmedAt = at;
+  task.error = '';
+  log(state, 'confirmation', `${task.cellId} · ${task.quantity} шт. · ${source}`, order.id, task, at);
+  if (order.tasks.every(item => item.status === 'confirmed')) {
+    log(state, 'completed', `Запрос ${order.number} собран`, order.id, null, at);
+  }
+}
+
 export function createWarehouse({ file, send, mode }) {
+  const zone = mode === 'simulation' ? demoZone : gatewayZone;
+  const cells = zone.racks.flatMap(rack => rack.cells);
+  const bySku = new Map(cells.map(cell => [cell.sku, cell]));
   mkdirSync(dirname(file), { recursive: true });
-  let state = loadState(file);
+  let state = loadState(file, cells);
 
   function update(change) {
     const updated = structuredClone(state);
     const result = change(updated);
+    updated.events = updated.events.slice(0, 250);
     const temp = `${file}.tmp`;
     writeFileSync(temp, JSON.stringify(updated), 'utf8');
     renameSync(temp, file);
@@ -101,32 +124,17 @@ export function createWarehouse({ file, send, mode }) {
       deliveryError = error.message || 'Ошибка соединения со шлюзом.';
     }
     update(next => {
-      const current = lookup(next, task.id).task;
-      if (current.status !== 'sending') return;
-      current.status = deliveryError ? 'failed' : 'active';
-      current.error = deliveryError;
-      if (deliveryError) {
-        log(next, 'error', `${task.cellId}: ${deliveryError}`, task.orderId, task);
-      } else {
-        log(next, 'command', `${task.cellId} · отобрать ${task.quantity} шт.`, task.orderId, task);
-      }
+      recordDelivery(next, lookup(next, task.id).task, deliveryError);
     });
   }
 
-  async function create(body) {
-    const { requestId, reference, items } = normalize(body);
-    const signature = JSON.stringify([reference, items]);
-    const existing = state.orders.find(order => order.id === requestId);
-    if (existing) {
-      if (existing.signature !== signature) throw new InputError(409, 'Запрос с таким идентификатором уже существует.');
-      return { id: existing.id, number: existing.number, reused: true };
-    }
-    const busy = new Set(state.orders.flatMap(order => order.tasks)
+  function registerOrder(next, { requestId, reference, items }, at = new Date().toISOString()) {
+    const busy = new Set(next.orders.flatMap(order => order.tasks)
       .filter(task => task.status !== 'confirmed')
       .map(task => task.cellId));
-    const draft = items.map(([sku, quantity]) => {
+    const tasks = items.map(([sku, quantity]) => {
       const cell = bySku.get(sku);
-      if (quantity > state.stock[cell.id]) throw new InputError(409, `Недостаточный остаток ${sku} в ${cell.id}.`);
+      if (quantity > next.stock[cell.id]) throw new InputError(409, `Недостаточный остаток ${sku} в ${cell.id}.`);
       if (busy.has(cell.id)) throw new InputError(409, `Ячейка ${cell.id} уже участвует в отборе.`);
       return {
         id: randomUUID(),
@@ -140,33 +148,37 @@ export function createWarehouse({ file, send, mode }) {
         error: ''
       };
     });
-    const created = update(next => {
-      const number = `ЗК-${String(++next.serial).padStart(4, '0')}`;
-      const order = { id: requestId, number, reference, signature, at: new Date().toISOString(), tasks: draft };
-      next.orders.unshift(order);
-      log(next, 'request', `Запрос ${number} · ${draft.length} поз.`, requestId);
-      log(next, 'assignment', draft.map(task => task.cellId).join(' · '), requestId);
-      return { id: requestId, number, reused: false };
-    });
-    await Promise.all(draft.map(dispatch));
-    return created;
+    const number = `ЗК-${String(++next.serial).padStart(4, '0')}`;
+    const order = { id: requestId, number, reference, signature: JSON.stringify([reference, items]), at, tasks };
+    next.orders.unshift(order);
+    log(next, 'request', `Запрос ${number} · ${tasks.length} поз.`, requestId, null, at);
+    log(next, 'assignment', tasks.map(task => task.cellId).join(' · '), requestId, null, at);
+    return order;
+  }
+
+  async function create(body) {
+    const payload = normalize(body, bySku);
+    const { requestId, reference, items } = payload;
+    const existing = state.orders.find(order => order.id === requestId);
+    if (existing) {
+      if (existing.signature !== JSON.stringify([reference, items])) {
+        throw new InputError(409, 'Запрос с таким идентификатором уже существует.');
+      }
+      return { id: existing.id, number: existing.number, reused: true };
+    }
+    const order = update(next => registerOrder(next, payload));
+    await Promise.all(order.tasks.map(dispatch));
+    return { id: order.id, number: order.number, reused: false };
   }
 
   function confirm({ taskId, deviceId, source }) {
-    const { order, task } = lookup(state, taskId);
+    const { task } = lookup(state, taskId);
     if (task.deviceId !== deviceId) throw new InputError(409, 'Устройство не соответствует операции отбора.');
     if (task.status === 'confirmed') return { status: task.status, reused: true };
     return update(next => {
-      const current = lookup(next, taskId).task;
-      next.stock[current.cellId] -= current.quantity;
-      current.status = 'confirmed';
-      current.confirmedAt = new Date().toISOString();
-      current.error = '';
-      log(next, 'confirmation', `${current.cellId} · ${current.quantity} шт. · ${source}`, order.id, current);
-      if (order.tasks.every(item => item.id === taskId || item.status === 'confirmed')) {
-        log(next, 'completed', `Запрос ${order.number} собран`, order.id);
-      }
-      return { status: current.status, reused: false };
+      const { order, task } = lookup(next, taskId);
+      recordConfirmation(next, order, task, source);
+      return { status: task.status, reused: false };
     });
   }
 
@@ -193,6 +205,24 @@ export function createWarehouse({ file, send, mode }) {
     return { zone, mode, stock: state.stock, orders, events: state.events, demoItems };
   }
 
+  function seedDemoOrders(next) {
+    const now = Date.now();
+    demoOrders.forEach(({ minutesAgo, reference, items, picked = items.length }, index) => {
+      const requestId = `demo.catalog.v1.${index + 1}`;
+      if (next.orders.some(order => order.id === requestId)) return;
+      const start = now - minutesAgo * 60_000;
+      const time = seconds => new Date(start + seconds * 1000).toISOString();
+      const payload = normalize({ requestId, reference, items: items.map(([sku, quantity]) => ({ sku, quantity })) }, bySku);
+      const order = registerOrder(next, payload, time(0));
+      order.tasks.forEach((task, position) => recordDelivery(next, task, '', time(position + 1)));
+      order.tasks.slice(0, picked).forEach((task, position) => {
+        recordConfirmation(next, order, task, 'симулятор', time(22 + position * 19));
+      });
+    });
+    next.events.sort((first, second) => second.at.localeCompare(first.at));
+    next.demoDataInitialized = true;
+  }
+
   async function initialize() {
     const interrupted = state.orders.flatMap(order => order.tasks).filter(task => task.status === 'sending');
     if (interrupted.length) {
@@ -207,6 +237,14 @@ export function createWarehouse({ file, send, mode }) {
     }
     if (mode === 'simulation' && state.serial === 0) {
       await create({ reference: 'Пример комплектации', items: demoItems });
+    }
+    const missingStock = cells.filter(cell => !Object.hasOwn(state.stock, cell.id));
+    const needsDemoOrders = mode === 'simulation' && !state.demoDataInitialized;
+    if (missingStock.length || needsDemoOrders) {
+      update(next => {
+        for (const cell of missingStock) next.stock[cell.id] = cell.initialStock;
+        if (needsDemoOrders) seedDemoOrders(next);
+      });
     }
   }
 

@@ -16,24 +16,41 @@ const catalog = [
   ['PCB-01', 'Макетная плата', 30],
   ['HDR-04', 'Штыревая гребёнка', 50],
   ['TRM-02', 'Клемма двухконтактная', 44],
-  ['WIRE-05', 'Монтажный провод', 80]
+  ['WIRE-05', 'Монтажный провод', 80],
+  ['JST-XH2', 'Разъём JST XH 2 контакта', 108],
+  ['JST-XH4', 'Разъём JST XH 4 контакта', 86],
+  ['USB-C-16', 'Гнездо USB Type-C', 42],
+  ['DB9-F', 'Розетка D-Sub 9', 26],
+  ['RJ45-08', 'Гнездо RJ45', 46],
+  ['DC-5521', 'Гнездо питания 5,5 × 2,1 мм', 57],
+  ['PSU-12', 'Адаптер питания 12 В', 31],
+  ['REG-33', 'Стабилизатор 3,3 В', 72],
+  ['FUSE-02', 'Предохранитель 2 А', 96],
+  ['SW-RKR', 'Выключатель клавишный', 38],
+  ['DIO-SS14', 'Диод Шоттки SS14', 220],
+  ['PWR-PD', 'Модуль USB Power Delivery', 24],
+  ['STAND-M3', 'Стойка монтажная M3', 120],
+  ['SCR-M3', 'Винт M3 × 8', 180],
+  ['NUT-M3', 'Гайка M3', 160],
+  ['CASE-80', 'Корпус для электроники', 22],
+  ['TIE-100', 'Стяжка кабельная 100 мм', 240],
+  ['SHR-3', 'Термоусадочная трубка 3 мм', 100]
 ];
 
-export const zone = {
-  id: 'A',
-  label: 'Зона A',
-  racks: ['Компоненты', 'Модули', 'Монтаж'].map((name, rackIndex) => {
-    const id = `A-0${rackIndex + 1}`;
-    const cells = catalog.slice(rackIndex * 6, (rackIndex + 1) * 6).map(([sku, title, initialStock], cellIndex) => ({
-      id: `${id}-0${cellIndex + 1}`,
-      deviceId: `ptl-${String(rackIndex * 6 + cellIndex + 1).padStart(2, '0')}`,
-      sku,
-      title,
-      initialStock
-    }));
-    return { id, name, cells };
-  })
-};
+const racks = ['Компоненты', 'Модули', 'Монтаж', 'Разъёмы', 'Питание', 'Крепёж и расходные материалы'].map((name, rackIndex) => {
+  const id = `A-0${rackIndex + 1}`;
+  const cells = catalog.slice(rackIndex * 6, (rackIndex + 1) * 6).map(([sku, title, initialStock], cellIndex) => ({
+    id: `${id}-0${cellIndex + 1}`,
+    deviceId: `ptl-${String(rackIndex * 6 + cellIndex + 1).padStart(2, '0')}`,
+    sku,
+    title,
+    initialStock
+  }));
+  return { id, name, cells };
+});
+
+export const zone = { id: 'A', label: 'Зона A', racks: racks.slice(0, 3) };
+export const demoZone = { ...zone, racks };
 
 export const demoItems = [
   { sku: 'RES-120', quantity: 4 },
