@@ -111,16 +111,12 @@ function render() {
   const cellTasks = activeTasks();
   const tasks = [...cellTasks.values()];
   const metrics = [
-    ['Стеллажи', state.zone.racks.length, 'rack'],
-    ['Ячейки в зоне', flatCells().length, 'cells'],
-    ['Активная подсветка', tasks.filter(task => task.status === 'active').length, 'light'],
-    ['Запросы в работе', new Set(tasks.map(task => task.orderId)).size, 'list']
+    ['Стеллажей', state.zone.racks.length],
+    ['Ячеек', flatCells().length],
+    ['Подсвечено', tasks.filter(task => task.status === 'active').length],
+    ['Запросов в работе', new Set(tasks.map(task => task.orderId)).size]
   ];
-  $('#metrics').innerHTML = metrics.map(([label, count, icon]) => `
-    <div class="metric">
-      <span class="metric-icon ${icon}" aria-hidden="true"></span>
-      <div class="metric-body"><span>${label}</span><strong>${count}</strong></div>
-    </div>`).join('');
+  $('#metrics').innerHTML = metrics.map(([label, count]) => `<span>${label}: <strong>${count}</strong></span>`).join('');
   $('#racks').innerHTML = state.zone.racks.map(rack => renderRack(rack, cellTasks)).join('');
   const selectedOrder = state.orders.find(order => order.id === orderId) ?? state.orders[0];
   orderId = selectedOrder?.id;
@@ -138,7 +134,7 @@ function renderRack(rack, cellTasks) {
   return `<article class="rack">
     <div class="rack-heading">
       <div><span class="rack-id">${rack.id}</span><h3>${rack.name}</h3></div>
-      <span class="rack-count ${active ? 'lit' : ''}">${active} / ${rack.cells.length} в отборе</span>
+      <span class="rack-count ${active ? 'lit' : ''}"><i class="indicator ${active ? 'active' : 'idle'}" aria-hidden="true"></i>${active} из ${rack.cells.length}</span>
     </div>
     <div class="cells">${rack.cells.map(cell => renderCell(cell, cellTasks.get(cell.id))).join('')}</div>
   </article>`;
@@ -150,8 +146,8 @@ function renderCell(cell, task) {
   const details = task ? `${stateLabel}, ${task.quantity} шт.` : stateLabel;
   return `<button type="button" class="cell ${status}" data-cell="${cell.id}"
     aria-label="${cell.id} — ${escapeHtml(cell.title)}, ${details}">
-    <span class="cell-top"><span>${cell.id}</span><i class="cell-lamp" aria-hidden="true"></i></span>
-    <span class="cell-bottom"><span>${cell.sku}</span>${task ? `<strong>${task.quantity}</strong>` : ''}</span>
+    <span class="cell-top"><span>${cell.id}</span><i class="indicator ${status}" aria-hidden="true"></i></span>
+    <span class="cell-bottom"><span>${cell.sku}</span>${task ? `<strong class="quantity-display">${task.quantity}</strong>` : ''}</span>
   </button>`;
 }
 
@@ -202,9 +198,9 @@ function renderEvents(events) {
   return events.map(event => {
     const [label, tone] = eventLabels[event.type];
     return `<li class="event">
-      <i class="event-marker ${tone}" aria-hidden="true"></i>
-      <div class="event-body"><strong>${label}</strong><span>${escapeHtml(event.text)}</span></div>
       <time datetime="${event.at}">${clock.format(new Date(event.at))}</time>
+      <i class="indicator ${tone}" aria-hidden="true"></i>
+      <div class="event-body"><strong>${label}</strong><span>${escapeHtml(event.text)}</span></div>
     </li>`;
   }).join('');
 }

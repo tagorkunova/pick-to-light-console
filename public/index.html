@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7fb">
+  <meta name="theme-color" content="#dceff5">
   <title>Pick-to-Light — Пульт комплектации</title>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
@@ -12,11 +12,11 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#zone">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="brand-mark" aria-hidden="true"></span>
         <span>Pick-to-Light<small>Пульт комплектации</small></span>
       </a>
       <nav class="navigation" aria-label="Разделы пульта">
-        <a href="#zone" aria-current="location">Зона</a>
+        <a href="#zone" aria-current="location">Стеллажи</a>
         <a href="#orders">Запросы</a>
         <a href="#journal">Журнал</a>
       </nav>
@@ -28,7 +28,6 @@
     <section class="intro anchor" id="zone" aria-labelledby="zone-title">
       <div>
         <h1 id="zone-title">Зона комплектации A</h1>
-        <p>Ручной отбор со световой индикацией</p>
       </div>
       <div class="actions">
         <button type="button" class="button secondary" id="example" disabled>Пример запроса</button>
@@ -36,31 +35,28 @@
       </div>
     </section>
 
-    <div class="metrics" id="metrics" aria-label="Состояние зоны"></div>
     <p class="notice hidden" id="connection-error" role="status"></p>
 
     <section class="panel map-panel" aria-labelledby="map-title">
       <header class="panel-header">
         <div>
           <h2 id="map-title">Схема стеллажей</h2>
-          <p>Выбери ячейку, чтобы посмотреть товар и устройство.</p>
         </div>
         <div class="legend" aria-label="Состояния ячеек">
-          <span><i class="legend-box idle"></i>Свободна</span>
-          <span><i class="legend-box active"></i>Подсветка</span>
-          <span><i class="legend-box failed"></i>Ошибка</span>
+          <span><i class="indicator idle"></i>Свободна</span>
+          <span><i class="indicator active"></i>К отбору</span>
+          <span><i class="indicator sending"></i>Отправка</span>
+          <span><i class="indicator failed"></i>Ошибка</span>
         </div>
       </header>
       <div class="rack-grid" id="racks"><p class="empty">Загрузка схемы…</p></div>
+      <footer class="zone-status" id="metrics" aria-label="Состояние зоны"></footer>
     </section>
 
     <div class="operations">
       <section class="panel orders-panel anchor" id="orders" aria-labelledby="orders-title">
         <header class="panel-header">
-          <div>
-            <h2 id="orders-title">Запросы на отбор</h2>
-            <p id="orders-note">Состояние позиций и подтверждения от устройств</p>
-          </div>
+          <h2 id="orders-title">Запросы на отбор</h2>
           <label class="picker">
             <span class="sr-only">Запрос для просмотра</span>
             <select id="order-choice" disabled></select>
@@ -79,11 +75,8 @@
 
       <section class="panel journal-panel anchor" id="journal" aria-labelledby="journal-title">
         <header class="panel-header">
-          <div>
-            <h2 id="journal-title">Журнал событий</h2>
-            <p>Команды и ответы устройств</p>
-          </div>
-          <button type="button" class="button compact secondary" id="open-journal" disabled>Весь журнал <span aria-hidden="true">↗</span></button>
+          <h2 id="journal-title">Журнал событий</h2>
+          <button type="button" class="button compact secondary" id="open-journal" disabled>Весь журнал</button>
         </header>
         <ol class="timeline" id="events"></ol>
       </section>
@@ -96,7 +89,7 @@
       <button type="button" class="close-button" data-close aria-label="Закрыть">×</button>
     </header>
     <form id="order-form">
-      <label class="field">Описание запроса <span class="muted">(необязательно)</span>
+      <label class="field"><span>Описание запроса <span class="muted">(необязательно)</span></span>
         <input id="reference" type="text" maxlength="60" placeholder="Например, комплект для стенда">
       </label>
       <div class="form-grid-label"><span>Товар</span><span>Шт.</span><span></span></div>
