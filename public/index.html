@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#dceff5">
+  <meta name="theme-color" content="#f8faf5">
   <title>Pick-to-Light — Пульт комплектации</title>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
@@ -20,7 +20,7 @@
         <a href="#orders">Запросы</a>
         <a href="#journal">Журнал</a>
       </nav>
-      <div class="connection" id="connection"><span class="dot"></span><span id="mode-label">Подключение</span></div>
+      <div class="connection" id="connection"><span id="mode-label">Подключение</span></div>
     </div>
   </header>
 
@@ -43,10 +43,10 @@
           <h2 id="map-title">Схема стеллажей</h2>
         </div>
         <div class="legend" aria-label="Состояния ячеек">
-          <span><i class="indicator idle"></i>Свободна</span>
-          <span><i class="indicator active"></i>К отбору</span>
-          <span><i class="indicator sending"></i>Отправка</span>
-          <span><i class="indicator failed"></i>Ошибка</span>
+          <span><i class="swatch idle" aria-hidden="true"></i>Свободна</span>
+          <span><i class="swatch active" aria-hidden="true"></i>К отбору</span>
+          <span><i class="swatch sending" aria-hidden="true"></i>Отправка</span>
+          <span><i class="swatch failed" aria-hidden="true"></i>Ошибка</span>
         </div>
       </header>
       <div class="rack-grid" id="racks"><p class="empty">Загрузка схемы…</p></div>

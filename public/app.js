@@ -20,8 +20,8 @@ const taskLabels = {
   failed: ['Ошибка', 'red']
 };
 const eventLabels = {
-  request: ['Запрос принят', 'blue'],
-  assignment: ['Ячейки назначены', 'blue'],
+  request: ['Запрос принят', 'neutral'],
+  assignment: ['Ячейки назначены', 'neutral'],
   command: ['Команда подсветки', 'amber'],
   confirmation: ['Отбор подтверждён', 'green'],
   completed: ['Запрос собран', 'green'],
@@ -134,7 +134,7 @@ function renderRack(rack, cellTasks) {
   return `<article class="rack">
     <div class="rack-heading">
       <div><span class="rack-id">${rack.id}</span><h3>${rack.name}</h3></div>
-      <span class="rack-count ${active ? 'lit' : ''}"><i class="indicator ${active ? 'active' : 'idle'}" aria-hidden="true"></i>${active} из ${rack.cells.length}</span>
+      <span class="rack-count">Подсвечено: <strong>${active} / ${rack.cells.length}</strong></span>
     </div>
     <div class="cells">${rack.cells.map(cell => renderCell(cell, cellTasks.get(cell.id))).join('')}</div>
   </article>`;
@@ -146,14 +146,14 @@ function renderCell(cell, task) {
   const details = task ? `${stateLabel}, ${task.quantity} шт.` : stateLabel;
   return `<button type="button" class="cell ${status}" data-cell="${cell.id}"
     aria-label="${cell.id} — ${escapeHtml(cell.title)}, ${details}">
-    <span class="cell-top"><span>${cell.id}</span><i class="indicator ${status}" aria-hidden="true"></i></span>
+    <span class="cell-address">${cell.id}</span>
     <span class="cell-bottom"><span>${cell.sku}</span>${task ? `<strong class="quantity-display">${task.quantity}</strong>` : ''}</span>
   </button>`;
 }
 
-function statusPill(status) {
+function taskStatus(status) {
   const [label, tone] = taskLabels[status];
-  return `<span class="pill ${tone}"><i class="dot"></i>${label}</span>`;
+  return `<span class="task-status ${tone}">${label}</span>`;
 }
 
 function taskAction(task) {
@@ -188,7 +188,7 @@ function renderOrder(order) {
       <td><span class="item-title">${escapeHtml(task.title)}</span><span class="item-sku">${task.sku}</span></td>
       <td><button class="cell-link" type="button" data-cell="${task.cellId}">${task.cellId}</button></td>
       <td class="quantity">${task.quantity}</td>
-      <td>${statusPill(task.status)}${task.error ? `<small class="row-error">${escapeHtml(task.error)}</small>` : ''}</td>
+      <td>${taskStatus(task.status)}${task.error ? `<small class="row-error">${escapeHtml(task.error)}</small>` : ''}</td>
       <td>${taskAction(task)}</td>
     </tr>`).join('');
 }
@@ -197,10 +197,9 @@ function renderEvents(events) {
   if (!events.length) return '<li class="empty">Событий пока нет.</li>';
   return events.map(event => {
     const [label, tone] = eventLabels[event.type];
-    return `<li class="event">
-      <time datetime="${event.at}">${clock.format(new Date(event.at))}</time>
-      <i class="indicator ${tone}" aria-hidden="true"></i>
+    return `<li class="event ${tone}">
       <div class="event-body"><strong>${label}</strong><span>${escapeHtml(event.text)}</span></div>
+      <time datetime="${event.at}">${clock.format(new Date(event.at))}</time>
     </li>`;
   }).join('');
 }
@@ -221,7 +220,7 @@ function renderCellDialog() {
     <div><dt>Артикул</dt><dd>${cell.sku}</dd></div>
     <div><dt>Устройство</dt><dd>${cell.deviceId}</dd></div>
     <div><dt>Остаток</dt><dd>${state.stock[cell.id]} шт.</dd></div>
-    <div><dt>Состояние</dt><dd>${task ? statusPill(task.status) : '<span class="pill neutral">Свободна</span>'}</dd></div>
+    <div><dt>Состояние</dt><dd>${task ? taskStatus(task.status) : '<span class="task-status neutral">Свободна</span>'}</dd></div>
     ${task ? `<div><dt>К отбору</dt><dd>${task.quantity} шт.</dd></div>` : ''}
   </dl>${task ? `<div class="dialog-footer cell-footer">${taskAction(task)}</div>` : ''}`;
 }
