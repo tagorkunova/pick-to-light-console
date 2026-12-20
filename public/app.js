@@ -216,9 +216,6 @@ function renderOrder(order) {
 function renderJournal() {
   const filter = controls.eventFilter.value;
   const events = filter === 'all' ? state.events : state.events.filter(event => event.type === filter);
-  const count = `Показано: ${events.length} из ${state.events.length}`;
-  const eventCount = $('#event-count');
-  if (eventCount.textContent !== count) eventCount.textContent = count;
   $('#events').innerHTML = events.map(event => {
     const [label, tone] = eventLabels[event.type];
     const date = new Date(event.at);
