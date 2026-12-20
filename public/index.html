@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Pick-to-Light — Пульт комплектации</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#zone">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>Pick-to-Light<small>Пульт комплектации</small></span>
+      </a>
+      <nav class="navigation" aria-label="Разделы пульта">
+        <a href="#zone" aria-current="location">Зона</a>
+        <a href="#orders">Запросы</a>
+        <a href="#journal">Журнал</a>
+      </nav>
+      <div class="connection" id="connection"><span class="dot"></span><span id="mode-label">Подключение</span></div>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace">
+    <section class="intro anchor" id="zone" aria-labelledby="zone-title">
+      <div>
+        <h1 id="zone-title">Зона комплектации A</h1>
+        <p>Ручной отбор со световой индикацией</p>
+      </div>
+      <div class="actions">
+        <button type="button" class="button secondary" id="example" disabled>Пример запроса</button>
+        <button type="button" class="button primary" id="new-order" disabled><span aria-hidden="true">+</span> Новый запрос</button>
+      </div>
+    </section>
+
+    <div class="metrics" id="metrics" aria-label="Состояние зоны"></div>
+    <p class="notice hidden" id="connection-error" role="status"></p>
+
+    <section class="panel map-panel" aria-labelledby="map-title">
+      <header class="panel-header">
+        <div>
+          <h2 id="map-title">Схема стеллажей</h2>
+          <p>Выбери ячейку, чтобы посмотреть товар и устройство.</p>
+        </div>
+        <div class="legend" aria-label="Состояния ячеек">
+          <span><i class="legend-box idle"></i>Свободна</span>
+          <span><i class="legend-box active"></i>Подсветка</span>
+          <span><i class="legend-box failed"></i>Ошибка</span>
+        </div>
+      </header>
+      <div class="rack-grid" id="racks"><p class="empty">Загрузка схемы…</p></div>
+    </section>
+
+    <div class="operations">
+      <section class="panel orders-panel anchor" id="orders" aria-labelledby="orders-title">
+        <header class="panel-header">
+          <div>
+            <h2 id="orders-title">Запросы на отбор</h2>
+            <p id="orders-note">Состояние позиций и подтверждения от устройств</p>
+          </div>
+          <label class="picker">
+            <span class="sr-only">Запрос для просмотра</span>
+            <select id="order-choice" disabled></select>
+          </label>
+        </header>
+        <div class="order-summary" id="order-summary"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th scope="col">Товар</th><th scope="col">Ячейка</th><th scope="col">Шт.</th><th scope="col">Статус</th><th scope="col">Действие</th></tr>
+            </thead>
+            <tbody id="tasks"><tr><td class="empty" colspan="5">Запросы загружаются…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel journal-panel anchor" id="journal" aria-labelledby="journal-title">
+        <header class="panel-header">
+          <div>
+            <h2 id="journal-title">Журнал событий</h2>
+            <p>Команды и ответы устройств</p>
+          </div>
+          <button type="button" class="button compact secondary" id="open-journal" disabled>Весь журнал <span aria-hidden="true">↗</span></button>
+        </header>
+        <ol class="timeline" id="events"></ol>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="order-dialog" aria-labelledby="order-dialog-title">
+    <header class="dialog-header">
+      <div><h2 id="order-dialog-title">Новый запрос на отбор</h2><p>Укажи артикулы и количество. Ячейки определятся автоматически.</p></div>
+      <button type="button" class="close-button" data-close aria-label="Закрыть">×</button>
+    </header>
+    <form id="order-form">
+      <label class="field">Описание запроса <span class="muted">(необязательно)</span>
+        <input id="reference" type="text" maxlength="60" placeholder="Например, комплект для стенда">
+      </label>
+      <div class="form-grid-label"><span>Товар</span><span>Шт.</span><span></span></div>
+      <div id="order-rows"></div>
+      <button type="button" class="button secondary compact" id="add-item">+ Добавить позицию</button>
+      <p class="form-error hidden" id="order-error" role="alert"></p>
+      <footer class="dialog-footer">
+        <button type="button" class="button secondary" data-close>Отмена</button>
+        <button type="submit" class="button primary" id="send-order">Отправить запрос</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="cell-dialog" class="narrow-dialog" aria-labelledby="cell-title">
+    <header class="dialog-header">
+      <div><h2 id="cell-title">Ячейка</h2><p id="cell-subtitle"></p></div>
+      <button type="button" class="close-button" data-close aria-label="Закрыть">×</button>
+    </header>
+    <div id="cell-details"></div>
+  </dialog>
+
+  <dialog id="journal-dialog" aria-labelledby="full-journal-title">
+    <header class="dialog-header">
+      <div><h2 id="full-journal-title">Журнал событий</h2><p>Последние события по всей зоне</p></div>
+      <button type="button" class="close-button" data-close aria-label="Закрыть">×</button>
+    </header>
+    <label class="field filter">Тип события
+      <select id="event-filter">
+        <option value="all">Все события</option>
+        <option value="request">Запросы</option>
+        <option value="assignment">Назначения ячеек</option>
+        <option value="command">Команды</option>
+        <option value="confirmation">Подтверждения</option>
+        <option value="completed">Завершения</option>
+        <option value="error">Ошибки</option>
+      </select>
+    </label>
+    <ol class="timeline full-timeline" id="all-events"></ol>
+  </dialog>
+  <output class="toast hidden" id="toast" aria-live="polite"></output>
+</body>
+</html>
