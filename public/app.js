@@ -53,14 +53,14 @@ function notify(message, tone = 'success') {
 }
 
 function setConnection(available) {
-  $('#connection').classList.toggle('offline', !available);
-  $('#mode-label').textContent = available ? (state?.mode === 'gateway' ? 'HTTP-шлюз' : 'Симуляция') : 'Нет связи';
+  const usesGateway = state?.mode === 'gateway';
+  $('#connection').classList.toggle('hidden', !available || !usesGateway);
   $('#connection-error').textContent = available ? '' : 'Сервер недоступен. Подключение будет проверено повторно.';
   $('#connection-error').classList.toggle('hidden', available);
   for (const button of [controls.newOrder, controls.example, controls.journal]) {
     button.disabled = !available;
   }
-  controls.example.hidden = state?.mode === 'gateway';
+  controls.example.hidden = usesGateway;
 }
 
 async function api(url, data) {
@@ -82,14 +82,13 @@ async function refresh(force = false) {
   try {
     const updated = await api('/api/state');
     if (revision !== currentRevision) return;
-    setConnection(true);
     const serialized = JSON.stringify(updated);
     if (serialized !== snapshot || force) {
       state = updated;
       snapshot = serialized;
-      setConnection(true);
       render();
     }
+    setConnection(true);
   } catch {
     if (revision === currentRevision) setConnection(false);
   } finally {
@@ -111,8 +110,7 @@ function render() {
   const cellTasks = activeTasks();
   const tasks = [...cellTasks.values()];
   const metrics = [
-    ['Стеллажей', state.zone.racks.length],
-    ['Ячеек', flatCells().length],
+    ['Ячеек в зоне', flatCells().length],
     ['Подсвечено', tasks.filter(task => task.status === 'active').length],
     ['Запросов в работе', new Set(tasks.map(task => task.orderId)).size]
   ];
@@ -134,7 +132,7 @@ function renderRack(rack, cellTasks) {
   return `<article class="rack">
     <div class="rack-heading">
       <div><span class="rack-id">${rack.id}</span><h3>${rack.name}</h3></div>
-      <span class="rack-count">Подсвечено: <strong>${active} / ${rack.cells.length}</strong></span>
+      ${active ? `<span class="rack-count">К отбору: <strong>${active}</strong></span>` : ''}
     </div>
     <div class="cells">${rack.cells.map(cell => renderCell(cell, cellTasks.get(cell.id))).join('')}</div>
   </article>`;
@@ -231,7 +229,7 @@ function newRow(item = {}) {
   const options = flatCells().map(cell => `<option value="${cell.sku}" ${item.sku === cell.sku ? 'selected' : ''}>${cell.sku} — ${escapeHtml(cell.title)} (${state.stock[cell.id]} шт.)</option>`);
   row.innerHTML = `
     <select aria-label="Артикул товара" name="sku" required>
-      <option value="">Выбери товар</option>${options.join('')}
+      <option value="">Выберите товар</option>${options.join('')}
     </select>
     <input type="number" aria-label="Количество" name="quantity" min="1" max="999" value="${item.quantity ?? 1}" required>
     <button type="button" class="close-button remove-item" data-remove aria-label="Удалить позицию">×</button>`;

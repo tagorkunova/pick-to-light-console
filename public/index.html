@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8faf5">
   <title>Pick-to-Light — Пульт комплектации</title>
+  <link rel="preload" href="/fonts/sofia-sans.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -13,14 +14,14 @@
     <div class="topbar-inner">
       <a class="brand" href="#zone">
         <span class="brand-mark" aria-hidden="true"></span>
-        <span>Pick-to-Light<small>Пульт комплектации</small></span>
+        <span>Pick-to-Light</span>
       </a>
       <nav class="navigation" aria-label="Разделы пульта">
         <a href="#zone" aria-current="location">Стеллажи</a>
         <a href="#orders">Запросы</a>
         <a href="#journal">Журнал</a>
       </nav>
-      <div class="connection" id="connection"><span id="mode-label">Подключение</span></div>
+      <div class="connection hidden" id="connection">HTTP-шлюз</div>
     </div>
   </header>
 
@@ -85,7 +86,7 @@
 
   <dialog id="order-dialog" aria-labelledby="order-dialog-title">
     <header class="dialog-header">
-      <div><h2 id="order-dialog-title">Новый запрос на отбор</h2><p>Укажи артикулы и количество. Ячейки определятся автоматически.</p></div>
+      <h2 id="order-dialog-title">Новый запрос на отбор</h2>
       <button type="button" class="close-button" data-close aria-label="Закрыть">×</button>
     </header>
     <form id="order-form">
@@ -113,7 +114,7 @@
 
   <dialog id="journal-dialog" aria-labelledby="full-journal-title">
     <header class="dialog-header">
-      <div><h2 id="full-journal-title">Журнал событий</h2><p>Последние события по всей зоне</p></div>
+      <h2 id="full-journal-title">Журнал событий</h2>
       <button type="button" class="close-button" data-close aria-label="Закрыть">×</button>
     </header>
     <label class="field filter">Тип события
