@@ -1,12 +1,16 @@
 const $ = selector => document.querySelector(selector);
+const page = window.location.pathname;
+const pageTitles = {
+  '/': 'Зона комплектации A',
+  '/orders': 'Запросы на отбор',
+  '/journal': 'Журнал событий'
+};
 const controls = {
   newOrder: $('#new-order'),
   example: $('#example'),
-  journal: $('#open-journal'),
-  orderChoice: $('#order-choice'),
+  eventFilter: $('#event-filter'),
   orderDialog: $('#order-dialog'),
   cellDialog: $('#cell-dialog'),
-  journalDialog: $('#journal-dialog'),
   orderRows: $('#order-rows'),
   orderForm: $('#order-form'),
   orderError: $('#order-error'),
@@ -28,9 +32,10 @@ const eventLabels = {
   error: ['Ошибка отправки', 'red']
 };
 const clock = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const calendar = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short' });
 let state;
 let snapshot = '';
-let orderId;
+let orderId = new URLSearchParams(window.location.search).get('order');
 let cellId;
 let requestId;
 let lastPayload;
@@ -57,8 +62,8 @@ function setConnection(available) {
   $('#connection').classList.toggle('hidden', !available || !usesGateway);
   $('#connection-error').textContent = available ? '' : 'Сервер недоступен. Подключение будет проверено повторно.';
   $('#connection-error').classList.toggle('hidden', available);
-  for (const button of [controls.newOrder, controls.example, controls.journal]) {
-    button.disabled = !available;
+  for (const control of [controls.newOrder, controls.example, controls.eventFilter]) {
+    control.disabled = !available;
   }
   controls.example.hidden = usesGateway;
 }
@@ -107,6 +112,13 @@ function activeTasks() {
 }
 
 function render() {
+  if (page === '/') renderZone();
+  if (page === '/orders') renderOrders();
+  if (page === '/journal') renderJournal();
+  if (controls.cellDialog.open) renderCellDialog();
+}
+
+function renderZone() {
   const cellTasks = activeTasks();
   const tasks = [...cellTasks.values()];
   const metrics = [
@@ -116,15 +128,24 @@ function render() {
   ];
   $('#metrics').innerHTML = metrics.map(([label, count]) => `<span>${label}: <strong>${count}</strong></span>`).join('');
   $('#racks').innerHTML = state.zone.racks.map(rack => renderRack(rack, cellTasks)).join('');
+}
+
+function orderUrl(id) {
+  return `/orders?${new URLSearchParams({ order: id })}`;
+}
+
+function renderOrders() {
   const selectedOrder = state.orders.find(order => order.id === orderId) ?? state.orders[0];
   orderId = selectedOrder?.id;
-  controls.orderChoice.innerHTML = state.orders.map(order => `
-    <option value="${escapeHtml(order.id)}"${order.id === orderId ? ' selected' : ''}>${order.number}</option>`).join('');
-  controls.orderChoice.disabled = !selectedOrder;
+  $('#order-list').innerHTML = state.orders.map(order => {
+    const confirmed = order.tasks.filter(task => task.status === 'confirmed').length;
+    return `<li><a class="order-link" href="${orderUrl(order.id)}"${order.id === orderId ? ' aria-current="true"' : ''}>
+      <strong>${order.number}</strong>
+      <span class="order-tally">${confirmed} из ${order.tasks.length}</span>
+      ${order.reference ? `<span class="order-reference">${escapeHtml(order.reference)}</span>` : ''}
+    </a></li>`;
+  }).join('') || '<li class="empty">Запросов пока нет.</li>';
   renderOrder(selectedOrder);
-  $('#events').innerHTML = renderEvents(state.events.slice(0, 5));
-  if (controls.journalDialog.open) renderFullJournal();
-  if (controls.cellDialog.open) renderCellDialog();
 }
 
 function renderRack(rack, cellTasks) {
@@ -143,9 +164,10 @@ function renderCell(cell, task) {
   const stateLabel = task ? taskLabels[status][0] : 'Свободна';
   const details = task ? `${stateLabel}, ${task.quantity} шт.` : stateLabel;
   return `<button type="button" class="cell ${status}" data-cell="${cell.id}"
-    aria-label="${cell.id} — ${escapeHtml(cell.title)}, ${details}">
-    <span class="cell-address">${cell.id}</span>
-    <span class="cell-bottom"><span>${cell.sku}</span>${task ? `<strong class="quantity-display">${task.quantity}</strong>` : ''}</span>
+      aria-label="${cell.id} — ${escapeHtml(cell.title)}, ${details}">
+    <span class="cell-top"><span class="cell-address">${cell.id}</span>${task ? `<strong class="quantity-display">${task.quantity}</strong>` : ''}</span>
+    <span class="cell-name">${escapeHtml(cell.title)}</span>
+    <span class="cell-sku">${cell.sku}</span>
   </button>`;
 }
 
@@ -161,7 +183,7 @@ function taskAction(task) {
   if (task.status === 'active' && state.mode === 'simulation') {
     return `<button type="button" class="text-button" data-action="confirm" data-task="${task.id}" title="Имитирует нажатие кнопки на устройстве" ${pending.has(task.id) ? 'disabled' : ''}>Подтвердить</button>`;
   }
-  return '<span class="muted">—</span>';
+  return '';
 }
 
 function renderOrder(order) {
@@ -169,7 +191,7 @@ function renderOrder(order) {
   const tasks = $('#tasks');
   if (!order) {
     summary.innerHTML = '';
-    tasks.innerHTML = '<tr><td colspan="5" class="empty">Запросов пока нет.</td></tr>';
+    tasks.innerHTML = '<tr><td colspan="5" class="empty">Здесь появятся позиции нового запроса.</td></tr>';
     return;
   }
   const picked = order.tasks.filter(task => task.status === 'confirmed').length;
@@ -187,31 +209,32 @@ function renderOrder(order) {
       <td><button class="cell-link" type="button" data-cell="${task.cellId}">${task.cellId}</button></td>
       <td class="quantity">${task.quantity}</td>
       <td>${taskStatus(task.status)}${task.error ? `<small class="row-error">${escapeHtml(task.error)}</small>` : ''}</td>
-      <td>${taskAction(task)}</td>
+      <td>${taskAction(task) || '<span class="muted">—</span>'}</td>
     </tr>`).join('');
 }
 
-function renderEvents(events) {
-  if (!events.length) return '<li class="empty">Событий пока нет.</li>';
-  return events.map(event => {
+function renderJournal() {
+  const filter = controls.eventFilter.value;
+  const events = filter === 'all' ? state.events : state.events.filter(event => event.type === filter);
+  const count = `Показано: ${events.length} из ${state.events.length}`;
+  const eventCount = $('#event-count');
+  if (eventCount.textContent !== count) eventCount.textContent = count;
+  $('#events').innerHTML = events.map(event => {
     const [label, tone] = eventLabels[event.type];
+    const date = new Date(event.at);
     return `<li class="event ${tone}">
       <div class="event-body"><strong>${label}</strong><span>${escapeHtml(event.text)}</span></div>
-      <time datetime="${event.at}">${clock.format(new Date(event.at))}</time>
+      <time datetime="${event.at}"><span>${calendar.format(date)}</span> <span>${clock.format(date)}</span></time>
     </li>`;
-  }).join('');
-}
-
-function renderFullJournal() {
-  const filter = $('#event-filter').value;
-  const events = filter === 'all' ? state.events : state.events.filter(event => event.type === filter);
-  $('#all-events').innerHTML = renderEvents(events);
+  }).join('') || `<li class="empty">${filter === 'all' ? 'Событий пока нет.' : 'Событий по этому фильтру нет.'}</li>`;
 }
 
 function renderCellDialog() {
   const cell = flatCells().find(item => item.id === cellId);
   if (!cell) return;
   const task = activeTasks().get(cellId);
+  const orderLink = task && page === '/' ? `<a class="button secondary compact" href="${orderUrl(task.orderId)}">Открыть запрос</a>` : '';
+  const action = task ? taskAction(task) : '';
   $('#cell-title').textContent = `Ячейка ${cell.id}`;
   $('#cell-subtitle').textContent = cell.title;
   $('#cell-details').innerHTML = `<dl class="cell-details">
@@ -220,7 +243,7 @@ function renderCellDialog() {
     <div><dt>Остаток</dt><dd>${state.stock[cell.id]} шт.</dd></div>
     <div><dt>Состояние</dt><dd>${task ? taskStatus(task.status) : '<span class="task-status neutral">Свободна</span>'}</dd></div>
     ${task ? `<div><dt>К отбору</dt><dd>${task.quantity} шт.</dd></div>` : ''}
-  </dl>${task ? `<div class="dialog-footer cell-footer">${taskAction(task)}</div>` : ''}`;
+  </dl>${orderLink || action ? `<div class="dialog-footer cell-footer">${orderLink}${action}</div>` : ''}`;
 }
 
 function newRow(item = {}) {
@@ -280,10 +303,8 @@ async function submitOrder(event) {
   controls.sendOrder.textContent = 'Отправка…';
   try {
     const order = await api('/api/orders', { ...payload, requestId });
-    orderId = order.id;
     controls.orderDialog.close();
-    await refresh(true);
-    notify(`Запрос ${order.number} принят`);
+    window.location.assign(orderUrl(order.id));
   } catch (error) {
     controls.orderError.textContent = error.message;
     controls.orderError.classList.remove('hidden');
@@ -314,15 +335,7 @@ controls.newOrder.addEventListener('click', () => openOrder(false));
 controls.example.addEventListener('click', () => openOrder(true));
 controls.orderForm.addEventListener('submit', submitOrder);
 $('#add-item').addEventListener('click', () => newRow());
-controls.orderChoice.addEventListener('change', event => {
-  orderId = event.target.value;
-  renderOrder(state.orders.find(order => order.id === orderId));
-});
-controls.journal.addEventListener('click', () => {
-  renderFullJournal();
-  controls.journalDialog.showModal();
-});
-$('#event-filter').addEventListener('change', renderFullJournal);
+controls.eventFilter.addEventListener('change', renderJournal);
 
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
@@ -340,15 +353,14 @@ document.addEventListener('click', event => {
   if (button.dataset.action) handleTask(button);
 });
 
-function highlightView() {
-  const view = window.location.hash || '#zone';
-  for (const link of document.querySelectorAll('.navigation a')) {
-    if (link.hash === view) link.setAttribute('aria-current', 'location');
-    else link.removeAttribute('aria-current');
-  }
-}
-
-window.addEventListener('hashchange', highlightView);
-highlightView();
+document.title = `${pageTitles[page]} | Pick-to-Light`;
+$('#page-title').textContent = pageTitles[page];
+$('#page-header').hidden = false;
+$('#order-actions').hidden = page === '/journal';
+document.querySelector(`[data-page="${page}"]`).hidden = false;
+document.querySelector(`.navigation a[href="${page}"]`).setAttribute('aria-current', 'page');
+window.addEventListener('pageshow', event => {
+  if (event.persisted) refresh();
+});
 refresh();
 window.setInterval(refresh, 1500);

@@ -33,9 +33,12 @@ async function send(command) {
 const warehouse = createWarehouse({ file, send, mode });
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/orders', ['index.html', 'text/html; charset=utf-8']],
+  ['/journal', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
-  ['/fonts/sofia-sans.ttf', ['fonts/sofia-sans.ttf', 'font/ttf']],
+  ['/fonts/pt-sans-regular.ttf', ['fonts/pt-sans-regular.ttf', 'font/ttf']],
+  ['/fonts/pt-sans-bold.ttf', ['fonts/pt-sans-bold.ttf', 'font/ttf']],
   ['/favicon.ico', [null, null]]
 ]);
 
